@@ -1,0 +1,401 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence, useScroll, useTransform, useSpring } from 'framer-motion';
+import { ShoppingCart, MessageCircle, ArrowRight, Instagram, Globe, Info, Clock, ShieldCheck, BoxSelect, Menu, X } from 'lucide-react';
+
+// --- Custom Hook para Posição do Rato (Apenas Desktop) ---
+const useMousePosition = () => {
+  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    const updateMousePosition = (e) => setMousePosition({ x: e.clientX, y: e.clientY });
+    window.addEventListener('mousemove', updateMousePosition);
+    return () => window.removeEventListener('mousemove', updateMousePosition);
+  }, []);
+  return mousePosition;
+};
+
+// --- Componente Clooned 3D Viewer ---
+const CloonedViewer = ({ modelId, className = "" }) => {
+  useEffect(() => {
+    const scriptId = 'clooned-viewer-script';
+    if (!document.getElementById(scriptId)) {
+      const script = document.createElement('script');
+      script.id = scriptId;
+      script.src = "https://studio.clooned.com/embed/viewer.js";
+      script.async = true;
+      document.body.appendChild(script);
+    }
+  }, []);
+
+  return (
+    <div className={`relative group w-full ${className}`}>
+      <div 
+        className="clooned-3d rounded-2xl md:rounded-[40px] overflow-hidden shadow-2xl border border-white/10" 
+        data-model={modelId} 
+        style={{ width: '100%', aspectRatio: '1/1', backgroundColor: '#000' }}
+      ></div>
+      {/* Overlay de instrução que desaparece ao interagir */}
+      <div className="absolute inset-0 pointer-events-none flex items-center justify-center bg-black/40 group-hover:opacity-0 transition-opacity duration-500 rounded-2xl md:rounded-[40px]">
+        <div className="text-center p-4">
+          <BoxSelect className="mx-auto mb-2 text-white animate-pulse" size={32} />
+          <p className="text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase text-white">Explorar em 3D</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- Botão Magnético Otimizado ---
+const MagneticButton = ({ children, onClick, variant = "blue", className = "" }) => {
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const ref = useRef(null);
+
+  const handleMouseMove = (e) => {
+    if (window.innerWidth < 768) return; // Desativar efeito magnético no mobile
+    const { clientX, clientY } = e;
+    const { left, top, width, height } = ref.current.getBoundingClientRect();
+    const x = (clientX - (left + width / 2)) * 0.3;
+    const y = (clientY - (top + height / 2)) * 0.3;
+    setPosition({ x, y });
+  };
+
+  const handleMouseLeave = () => setPosition({ x: 0, y: 0 });
+
+  const colors = {
+    blue: "from-[#4DB6D6] to-[#FF4DA6] shadow-[#4DB6D6]/20",
+    red: "from-[#C1121F] to-[#780000] shadow-[#C1121F]/20"
+  };
+
+  return (
+    <motion.button
+      ref={ref}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      animate={{ x: position.x, y: position.y }}
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
+      onClick={onClick}
+      className={`relative px-6 py-4 md:px-10 md:py-5 rounded-full font-bold text-white uppercase tracking-widest overflow-hidden group shadow-2xl transition-all duration-300 bg-gradient-to-r ${colors[variant]} ${className}`}
+    >
+      <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+      <span className="relative z-10 flex items-center justify-center gap-3 text-sm md:text-base">
+        {children} <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+      </span>
+    </motion.button>
+  );
+};
+
+export default function App() {
+  const [loading, setLoading] = useState(true);
+  const [activeSide, setActiveSide] = useState(null);
+  const [piecesLeft, setPiecesLeft] = useState(37);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const mousePos = useMousePosition();
+
+  useEffect(() => {
+    setTimeout(() => setLoading(false), 2500);
+    const interval = setInterval(() => {
+      setPiecesLeft(prev => (prev > 5 ? prev - Math.floor(Math.random() * 2) : prev));
+    }, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="h-screen w-full bg-black flex items-center justify-center">
+        <motion.div 
+          animate={{ scale: [1, 1.1, 1], opacity: [0.4, 1, 0.4] }}
+          transition={{ duration: 1.5, repeat: Infinity }}
+          className="text-5xl md:text-8xl font-black text-white italic tracking-tighter"
+        >
+          LEAL
+        </motion.div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-black text-white selection:bg-white selection:text-black overflow-x-hidden font-sans">
+      
+      {/* Cursor Customizado (Apenas Desktop) */}
+      <motion.div 
+        className="fixed top-0 left-0 w-8 h-8 rounded-full pointer-events-none z-[9999] mix-blend-difference hidden md:block"
+        animate={{ 
+          x: mousePos.x - 16, 
+          y: mousePos.y - 16,
+          scale: activeSide ? 2.5 : 1,
+          backgroundColor: activeSide === 'blue' ? '#FF4DA6' : activeSide === 'red' ? '#C1121F' : '#ffffff'
+        }}
+        transition={{ type: 'spring', damping: 25, stiffness: 250, mass: 0.5 }}
+      />
+
+      {/* Navegação Mobile / Header */}
+      <nav className="fixed top-0 left-0 w-full z-[100] p-6 flex justify-between items-center pointer-events-none">
+        <div className="text-2xl font-black italic pointer-events-auto">LEAL</div>
+        <button 
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          className="p-3 bg-white/10 backdrop-blur-md rounded-full pointer-events-auto md:hidden"
+        >
+          {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+        </button>
+      </nav>
+
+      <AnimatePresence>
+        {isMenuOpen && (
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="fixed inset-0 bg-black z-[90] flex flex-col items-center justify-center gap-8 md:hidden p-12"
+          >
+            <button onClick={() => { setIsMenuOpen(false); document.getElementById('3d-experience').scrollIntoView({ behavior: 'smooth' }); }} className="text-4xl font-black italic">3D EXPERIENCE</button>
+            <button onClick={() => { setIsMenuOpen(false); document.getElementById('drop-blue').scrollIntoView({ behavior: 'smooth' }); }} className="text-4xl font-black italic text-[#4DB6D6]">DROP AZUL</button>
+            <button onClick={() => { setIsMenuOpen(false); document.getElementById('drop-red').scrollIntoView({ behavior: 'smooth' }); }} className="text-4xl font-black italic text-[#C1121F]">DROP VERMELHO</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Hero Section Split - Responsiva */}
+      <section className="relative h-screen flex flex-col md:flex-row overflow-hidden">
+        {/* Lado Azul (Topo no Mobile) */}
+        <motion.div 
+          onMouseEnter={() => setActiveSide('blue')}
+          onMouseLeave={() => setActiveSide(null)}
+          className={`relative h-1/2 md:h-full transition-all duration-700 ease-out 
+            ${activeSide === 'blue' ? 'md:w-[60%] h-[55%]' : activeSide === 'red' ? 'md:w-[40%] h-[45%]' : 'md:w-1/2 h-1/2'} 
+            bg-[#4DB6D6] group flex flex-col items-center justify-center p-8`}
+        >
+          <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]" />
+          <h2 className="text-4xl sm:text-6xl md:text-8xl font-black italic mb-4 z-10 drop-shadow-lg text-center leading-none">QUESTIONAR</h2>
+          <MagneticButton 
+            variant="blue" 
+            className="z-10 mt-4"
+            onClick={() => document.getElementById('3d-experience').scrollIntoView({ behavior: 'smooth' })}
+          >
+            EXPLORAR 3D
+          </MagneticButton>
+        </motion.div>
+
+        {/* Lado Vermelho (Baixo no Mobile) */}
+        <motion.div 
+          onMouseEnter={() => setActiveSide('red')}
+          onMouseLeave={() => setActiveSide(null)}
+          className={`relative h-1/2 md:h-full transition-all duration-700 ease-out 
+            ${activeSide === 'red' ? 'md:w-[60%] h-[55%]' : activeSide === 'blue' ? 'md:w-[40%] h-[45%]' : 'md:w-1/2 h-1/2'} 
+            bg-[#C1121F] group flex flex-col items-center justify-center p-8`}
+        >
+          <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/concrete-wall.png')]" />
+          <h2 className="text-4xl sm:text-6xl md:text-8xl font-black italic mb-4 z-10 drop-shadow-lg text-center leading-none">DOMINAR</h2>
+          <MagneticButton 
+            variant="red" 
+            className="z-10 mt-4"
+            onClick={() => document.getElementById('3d-experience').scrollIntoView({ behavior: 'smooth' })}
+          >
+            VER DROP
+          </MagneticButton>
+        </motion.div>
+
+        {/* Divisor Visual Dinâmico */}
+        <div className="absolute top-1/2 left-0 w-full h-[1px] md:top-0 md:left-1/2 md:h-full md:w-[1px] bg-white/30 z-20" />
+      </section>
+
+      {/* Barra de Urgência (Ticker) */}
+      <div className="bg-white text-black py-3 md:py-5 overflow-hidden whitespace-nowrap sticky top-0 z-50 shadow-xl border-b border-black">
+        <motion.div 
+          animate={{ x: [0, -2000] }}
+          transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
+          className="flex gap-8 md:gap-16 font-black italic uppercase text-sm md:text-xl"
+        >
+          {[...Array(20)].map((_, i) => (
+            <span key={i} className="flex items-center gap-4">
+              <Clock size={20} className="md:w-6 md:h-6" /> RESTAM {piecesLeft} PEÇAS DO NOVO DROP
+              <span className="text-red-600">•</span>
+              LEAL STREETWEAR EXCLUSIVE
+              <span className="text-red-600">•</span>
+            </span>
+          ))}
+        </motion.div>
+      </div>
+
+      {/* Seção Showcase 3D - Responsiva */}
+      <section id="3d-experience" className="py-16 md:py-32 px-6 md:px-24 bg-neutral-950 relative overflow-hidden">
+        <div className="max-w-7xl mx-auto flex flex-col items-center">
+          <div className="text-center mb-12 md:mb-20">
+            <span className="text-[#FF4DA6] font-bold tracking-[0.4em] uppercase text-[10px] md:text-xs mb-4 block">Experiência Imersiva</span>
+            <h3 className="text-4xl md:text-7xl font-black italic tracking-tighter uppercase mb-6 leading-tight">
+              O FUTURO É <span className="text-[#4DB6D6]">TRIDIMENSIONAL</span>
+            </h3>
+            <p className="text-gray-500 text-sm md:text-base max-w-xl mx-auto px-4">
+              Rode, amplie e explore cada detalhe do corte exclusivo LEAL antes de garantir a sua peça.
+            </p>
+          </div>
+          
+          <div className="w-full max-w-4xl px-2">
+            <CloonedViewer modelId="ddfa0ce8-946d-48bb-a5e7-9da2efba3bdd" />
+          </div>
+          
+          <div className="mt-12 flex flex-wrap justify-center gap-4 md:gap-12 opacity-40 text-[9px] md:text-[11px] font-bold tracking-widest px-6 text-center">
+            <span className="flex items-center gap-2"><ShieldCheck size={14}/> QUALIDADE PREMIUM</span>
+            <span className="flex items-center gap-2"><BoxSelect size={14}/> MODELAGEM 360º</span>
+            <span className="flex items-center gap-2"><Clock size={14}/> STOCK LIMITADO</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Drop 01 - Azul (Layout Flex Alternado) */}
+      <section id="drop-blue" className="py-16 md:py-32 px-6 md:px-24 bg-black relative">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center gap-12 md:gap-24">
+          <motion.div 
+            initial={{ opacity: 0, x: -30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            className="flex-1 text-center md:text-left order-2 md:order-1"
+          >
+            <h3 className="text-5xl md:text-8xl font-black italic tracking-tighter mb-6 leading-none">
+              WHO STAYS <br className="hidden md:block"/> <span className="text-[#4DB6D6]">LOYAL?</span>
+            </h3>
+            <p className="text-base md:text-xl text-gray-400 mb-10 max-w-md mx-auto md:mx-0">
+              Cor azul ciano vibrante com estampa em rosa neon. O equilíbrio perfeito entre o caos urbano e a sofisticação streetwear.
+            </p>
+            <div className="grid grid-cols-2 gap-4 mb-10 max-w-sm mx-auto md:mx-0">
+               <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
+                  <p className="text-[10px] text-white/40 uppercase font-bold mb-1">Tecido</p>
+                  <p className="text-xs font-bold">30.1 Penteado</p>
+               </div>
+               <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
+                  <p className="text-[10px] text-white/40 uppercase font-bold mb-1">Corte</p>
+                  <p className="text-xs font-bold">Oversized Fit</p>
+               </div>
+            </div>
+            <MagneticButton variant="blue" className="w-full md:w-auto" onClick={() => window.open(`https://wa.me/5519999708373?text=Quero%20a%20camiseta%20Azul`, '_blank')}>COMPRAR AGORA</MagneticButton>
+          </motion.div>
+          
+          <div className="flex-1 w-full bg-neutral-900/50 rounded-3xl md:rounded-[40px] p-2 md:p-6 order-1 md:order-2">
+             <CloonedViewer modelId="ddfa0ce8-946d-48bb-a5e7-9da2efba3bdd" />
+          </div>
+        </div>
+      </section>
+
+      {/* Drop 02 - Vermelho */}
+      <section id="drop-red" className="py-16 md:py-32 px-6 md:px-24 bg-neutral-900/20 relative border-t border-white/5">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row-reverse items-center gap-12 md:gap-24">
+          <motion.div 
+            initial={{ opacity: 0, x: 30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            className="flex-1 text-center md:text-right"
+          >
+            <h3 className="text-5xl md:text-8xl font-black italic tracking-tighter mb-6 leading-none">
+              LOYALTY IS <br className="hidden md:block"/> <span className="text-[#C1121F]">POWER</span>
+            </h3>
+            <p className="text-base md:text-xl text-gray-400 mb-10 max-w-md mx-auto md:ml-auto md:mr-0">
+              Design agressivo em vermelho sangue e branco. Feita para quem lidera, não para quem segue.
+            </p>
+            <div className="grid grid-cols-2 gap-4 mb-10 max-w-sm mx-auto md:ml-auto md:mr-0">
+               <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
+                  <p className="text-[10px] text-white/40 uppercase font-bold mb-1">Estampa</p>
+                  <p className="text-xs font-bold">Relevo Tátil</p>
+               </div>
+               <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
+                  <p className="text-[10px] text-white/40 uppercase font-bold mb-1">Stock</p>
+                  <p className="text-xs font-bold text-red-500 uppercase">Limitado</p>
+               </div>
+            </div>
+            <MagneticButton variant="red" className="w-full md:w-auto" onClick={() => window.open(`https://wa.me/5519999708373?text=Quero%20a%20camiseta%20Vermelha`, '_blank')}>GARANTIR A MINHA</MagneticButton>
+          </motion.div>
+          
+          <div className="flex-1 w-full bg-black rounded-3xl md:rounded-[40px] p-2 md:p-6">
+             <CloonedViewer modelId="ddfa0ce8-946d-48bb-a5e7-9da2efba3bdd" />
+          </div>
+        </div>
+      </section>
+
+      {/* Manifesto */}
+      <section className="py-24 md:py-48 px-6 bg-black text-center flex flex-col items-center justify-center">
+        <motion.div 
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          transition={{ duration: 1 }}
+          className="space-y-4 md:space-y-8"
+        >
+          <h2 className="text-4xl sm:text-6xl md:text-9xl font-black italic tracking-tighter">LEAL NÃO É MODA.</h2>
+          <h2 className="text-4xl sm:text-6xl md:text-9xl font-black italic tracking-tighter opacity-50">É POSTURA.</h2>
+          <h2 className="text-4xl sm:text-6xl md:text-9xl font-black italic tracking-tighter opacity-10">É IDENTIDADE.</h2>
+        </motion.div>
+      </section>
+
+      {/* Footer / CTA Final */}
+      <footer className="bg-black border-t border-white/5 py-16 md:py-32 px-6">
+        <div className="max-w-7xl mx-auto flex flex-col items-center">
+          <h2 className="text-6xl md:text-9xl font-black italic mb-12 md:mb-20 tracking-tighter">LEAL</h2>
+          <div className="w-full max-w-lg">
+            <MagneticButton 
+              variant="blue" 
+              className="w-full !py-6 md:!py-10 !text-lg md:!text-2xl"
+              onClick={() => window.open(`https://wa.me/5519999708373`, '_blank')}
+            >
+              FALAR COM A MARCA
+            </MagneticButton>
+          </div>
+          
+          <div className="mt-20 md:mt-32 w-full grid grid-cols-1 md:grid-cols-3 gap-12 text-center md:text-left border-t border-white/5 pt-12">
+            <div className="space-y-4">
+              <p className="text-[10px] font-bold tracking-widest text-white/30 uppercase">Localização</p>
+              <p className="text-sm">SÃO PAULO - BRASIL<br/>DISTRIBUIÇÃO GLOBAL</p>
+            </div>
+            <div className="space-y-4">
+              <p className="text-[10px] font-bold tracking-widest text-white/30 uppercase">Siga-nos</p>
+              <div className="flex justify-center md:justify-start gap-6">
+                <a href="#" className="hover:text-[#4DB6D6] transition-colors"><Instagram size={20}/></a>
+                <a href="#" className="hover:text-[#4DB6D6] transition-colors"><Globe size={20}/></a>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <p className="text-[10px] font-bold tracking-widest text-white/30 uppercase">Políticas</p>
+              <p className="text-[10px] opacity-40 uppercase">Termos de Uso • Privacidade • Trocas</p>
+            </div>
+          </div>
+          
+          <div className="mt-16 text-[9px] text-gray-700 tracking-[0.6em] font-bold text-center">
+            © 2024 LEAL STREETWEAR // DESIGNED FOR THE LOYAL ONES.
+          </div>
+        </div>
+      </footer>
+
+      {/* Estilos Globais e Ajustes Mobile */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        
+        body { 
+          font-family: 'Inter', sans-serif; 
+          background: black; 
+          margin: 0;
+          padding: 0;
+        }
+
+        /* Cursor apenas em Desktop */
+        @media (min-width: 768px) {
+          body { cursor: none; }
+          button, a { cursor: none !important; }
+        }
+
+        /* Suavização de scroll */
+        html {
+          scroll-behavior: smooth;
+        }
+
+        /* Ajuste do iframe Clooned */
+        .clooned-3d iframe { 
+          border-radius: 20px !important; 
+        }
+        @media (min-width: 768px) {
+          .clooned-3d iframe { border-radius: 40px !important; }
+        }
+
+        /* Prevenir scroll horizontal por acidente */
+        .overflow-x-hidden {
+          overflow-x: hidden;
+        }
+      `}} />
+    </div>
+  );
+}
